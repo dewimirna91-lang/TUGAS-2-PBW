@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+    <title>Tracking DO - SITTA</title>
+    <link rel="stylesheet" href="/css/style.css" />
+    <script defer src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script defer src="/js/dataBahanAjar.js"></script>
+    <script defer src="/js/tracking-app.js"></script>
+</head>
+
+<body>
+    <!-- Konten utama halaman -->
+    <main id="app" class="container">
+        <header class="header">
+            <h1>Tracking Delivery Order (DO)</h1>
+            <p class="subtitle">Cari status DO dan lihat riwayat pengiriman</p>
+            <nav><a href="index.html">Kembali</a></nav>
+        </header>
+        <section class="panel">
+            <h2>Pencarian DO</h2>
+            <form class="grid grid-3" @submit.prevent="cariDO">
+                <label class="field">
+                    <span>Nomor DO</span>
+                    <input type="text" placeholder="Contoh: DO2025-0001" v-model.trim="doQuery" required />
+                    <small v-if="doQuery && !validNoDO" class="error">Format DO tidak valid. Contoh: DO2025-0001</small>
+                </label>
+                <!-- Dropdown filter status -->
+                <label class="field">
+                    <span>Filter Status</span>
+                    <select v-model="statusFilter">
+                        <option value="">Semua</option>
+                        <option>Dalam Perjalanan</option>
+                        <option>Dikirim</option>
+                        <option>Selesai</option>
+                    </select>
+                </label>
+                <!-- Tombol Cari dan Reset -->
+                <div class="actions">
+                    <button type="submit" :disabled="!validNoDO">Cari</button>
+                    <button type="button" @click="resetForm">Reset</button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Bagian panel hasil pencarian, hanya muncul jika 'hasil' di Vue tidak null -->
+        <section class="panel" v-if="hasil">
+            <h2>Hasil</h2>
+            <div class="result">
+                <!-- Detail metadata DO -->
+                <div class="meta">
+                    <div><strong>Nomor DO:</strong> <span v-text="hasil.no"></span></div>
+                    <div><strong>NIM:</strong> <span v-text="hasil.nim"></span></div>
+                    <div><strong>Nama:</strong> <span v-text="hasil.nama"></span></div>
+                    <div><strong>Status:</strong> <span class="chip" :class="statusClass(hasil.status)"
+                            v-text="hasil.status"></span></div>
+                    <div><strong>Ekspedisi:</strong> <span v-text="hasil.ekspedisi"></span></div>
+                    <div><strong>Tanggal Kirim:</strong> <span v-text="hasil.tanggalKirim"></span></div>
+                    <div><strong>Paket:</strong> <span v-text="hasil.paket"></span></div>
+                    <div><strong>Total:</strong> <span v-text="hasil.total.toLocaleString('id-ID')"></span></div>
+                </div>
+                <h3>Riwayat Perjalanan</h3>
+                <!-- Timeline perjalanan paket -->
+                <ol class="timeLine">
+                    <li v-for="(e,i) in hasil.perjalanan" :key="i">
+                        <span class="time">{{e.waktu}}</span>
+                        <span class="label">{{e.keterangan}}</span>
+                    </li>
+                </ol>
+            </div>
+        </section>
+
+        <!-- Bagian panel placeholder, hanya muncul jika 'hasil' di Vue null -->
+        <section class="panel" v-else>
+            <p class="muted center">Masukan Nomor DO untuk melihat hasil</p>
+        </section>
+
+        <!-- Bagian panel daftar semua DO (untuk demonstrasi list rendering) -->
+        <section class="panel">
+            <h2>Semua DO</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>No</th>
+                        <th>Nama</th>
+                        <th>Status</th>
+                        <th>Tanggal Kirim</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="d in daftarDO_terFilter" :key="d.no" v-show="tampilSesuaiFilter(d)">
+                        <td><a href="" @click.prevent="pilihDO(d.no)">{{d.no}}</a></td>
+                        <td v-text="d.nama"></td>
+                        <td><span class="chip" :class="statusClass(d.status)" v-text="d.status"></span></td>
+                        <td v-text="d.tanggalKirim"></td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+        <footer class="footer">
+            <small>Universitas Terbuka by : Mirna</small>
+        </footer>
+    </main>
+</body>
+
+</html>

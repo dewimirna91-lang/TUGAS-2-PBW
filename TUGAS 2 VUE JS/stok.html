@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <!-- Pengaturan metadata dan referensi file eksternal -->
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>📚Stok Bahan Ajar - SITTA</title>
+    <link rel="stylesheet" href="/css/style.css" />
+    <script src="https://unpkg.com/vue@3.5.24/dist/vue.global.prod.js"></script>
+</head>
+
+<body>
+    <!-- Konten utama halaman -->
+    <main id="app" class="container">
+        <!-- Bagian header halaman -->
+        <header class="header">
+            <h1>Stok Bahan Ajar</h1>
+            <p class="subtitle" v-text="subTitle"></p>
+            <nav><a href="index.html">Kembali</a></nav>
+        </header>
+
+        <!-- Bagian panel filter dan pencarian -->
+        <section class="panel">
+            <h2>Filter & Pencarian</h2>
+            <div class="grid grid-3">
+                <label class="field">
+                    <span>Kata kunci</span>
+                    <input type="text" placeholder="Cari kode / judul/lokasi/UPBJJ" v-model.trim="searchQuery" />
+                </label>
+                <!-- Dropdown filter UPBJJ -->
+                <label class="field">
+                    <span>UPBJJ</span>
+                    <select v-model="selectedUPBJJ">
+                        <option value="">Semua</option>
+                        <option v-for="p in upbjjList" :key="p" :value="p" v-text="p"></option>
+                    </select>
+                </label>
+                <!-- Dropdown filter Kategori -->
+                <label class="field">
+                    <span>Kategori</span>
+                    <select v-model="selectedKategori">
+                        <option value="">Semua</option>
+                        <option v-for="p in kategoriList" :key="p" :value="p" v-text="p"></option>
+                    </select>
+                </label>
+            </div>
+            <!-- Badge informasi status stok -->
+            <div class="badges">
+                <span class="badge">Total Item: {{items.length}}</span>
+                <span class="badge">Low Stock(<= safety): {{lowStockCount}}</span>
+                        <span class="badge">TerFilter: {{filteredItems.length}}</span>
+                        <span class="badge">Estimasi Biaya : Rp{{totalBiaya.toLocaleString('id-ID')}}</span>
+            </div>
+        </section>
+
+        <!-- Bagian panel daftar stok dalam bentuk tabel -->
+        <section class="panel">
+            <h2>Daftar Stok</h2>
+            <div class="table-responsive">
+                <table>
+                    <!-- Header tabel -->
+                    <thead>
+                        <tr>
+                            <th>Kode</th>
+                            <th>Judul</th>
+                            <th>Kategori</th>
+                            <th>UPBJJ</th>
+                            <th>Lokasi Rak</th>
+                            <th>Harga</th>
+                            <th>Stok</th>
+                            <th>Status</th>
+                            <th>Pesan</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
+                    <!-- Isi tabel -->
+                    <tbody>
+                        <tr v-for="ba in filteredItems" :key="ba.kode" :class="{'muted' : ba.stok === 0}">
+                            <td v-text="ba.kode"></td>
+                            <td>
+                                <div><strong v-text="ba.judul"></strong></div>
+                                <small class="muted" v-if="ba.catatanHTML" v-html="safeHTML(ba.catatanHTML)"></small>
+                            </td>
+                            <td v-text="ba.kategori"></td>
+                            <td v-text="ba.upbjj"></td>
+                            <td v-text="ba.lokasi"></td>
+                            <td>Rp {{ ba.harga.toLocaleString('id-ID')}}</td>
+                            <td>
+                                <span :class="{'warn': ba.stok <=ba.safety}">{{ba.stok}}</span>
+                            </td>
+                            <!-- Menampilkan status dengan warna-->
+                            <td>
+                                <span class="status-cell" :class="getStatusClass(ba)">
+                                    {{ getStatusText(ba) }}
+                                </span>
+                            </td>
+                            <td>
+                                <div class="qty">
+                                    <input type="number" min="0" :max="ba.stok" v-model.number="ba.requestQty" />
+                                    <button @click="tambahKeRingkasan(ba)" :disabled="!bolehTambah(ba)">Tambah</button>
+                                </div>
+                                <small v-if="ba.requestQty>ba.stok" class="error">Melebihi stok!</small>
+                            </td>
+                            <!-- Tombol aksi untuk mengubah stok (+/-) -->
+                            <td>
+                                <button @click="ubahStok(ba, 1)" title="Tambah 1 Stok">+</button>
+                                <button @click="ubahStok(ba, -1)" :disabled="ba.stok === 0"
+                                    title="Kurangi 1 Stok">-</button>
+                            </td>
+                        </tr>
+                        <!-- Baris alternatif jika tidak ada data yang cocok dengan filter -->
+                        <tr v-if="filteredItems.length===0">
+                            <td colspan="10" class="muted center">Tidak ada data yang cocok.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Bagian panel ringkasan pemesanan (keranjang belanja) -->
+        <section class="panel">
+            <h2>Ringkasan Pemesanan</h2>
+            <div v-if="ringkasan.length>0">
+                <!-- Daftar item yang dipesan -->
+                <ul class="list">
+                    <li v-for="r in ringkasan" :key="r.kode">
+                        <span>{{r.kode}} - {{r.judul}}</span>
+                        <div class="qty">
+                            <input type="number" min="0" :max="r.stok" v-model.number="r.requestQty"
+                                @change="normalkanQty(r)" />
+                            <button @click="hapusDariRingkasan(r)">Hapus</button>
+                        </div>
+                    </li>
+                </ul>
+                <!-- Informasi total pesanan -->
+                <div class="badges">
+                    <span class="badge">Total Jenis: {{ringkasan.length}}</span>
+                    <span class="badge">Total Qty: {{totalQty}}</span>
+                    <span class="badge">Total Biaya: Rp{{totalBiaya.toLocaleString('id-ID')}}</span>
+                </div>
+                <!-- Formulir pengiriman pemesanan -->
+                <form @submit.prevent="kirimPemesanan" class="grid grid-3">
+                    <label class="field"><span>Nama Pemesan</span><input type="text" v-model.trim="form.nama"
+                            required /></label>
+                    <label class="field"><span>Unit</span><input type="text" v-model.trim="form.unit"
+                            required /></label>
+                    <label class="field"><span>Tujuan Distribusi</span><input type="text" v-model.trim="form.tujuan"
+                            required /></label>
+                    <label class="field"><span>Metode Pengiriman</span>
+                        <select v-model="form.pengiriman">
+                            <option value="">Pilih</option>
+                            <option v-for="p in pengirimanList" :key="p.kode" :value="p.kode" v-text="p.nama"></option>
+                        </select>
+                    </label>
+                    <div class="field grid-span-3"><span>Catatan</span><textarea rows="2"
+                            v-model.trim="form.catatan"></textarea></div>
+                    <div class="grid-span-3">
+                        <button type="submit" :disabled="!formValid">Kirim Pemesanan</button>
+                        <button type="button" @click="cetakHTML">Cetak Ringkasan</button>
+                    </div>
+                </form>
+                <!-- Preview HTML untuk cetak -->
+                <details class="panel">
+                    <summary>preview HTML(v-html)</summary>
+                    <div v-html="previewHTML"></div>
+                </details>
+            </div>
+            <p v-else class="muted">Belum ada item di ringkasan</p>
+        </section>
+        <footer class="footer">
+            <small>Universitas Terbuka by : Mirna</small>
+        </footer>
+    </main>
+    <script src="/js/dataBahanAjar.js"></script>
+    <script src="/js/stok-app.js"></script>
+</body>
+
+</html>
